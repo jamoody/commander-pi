@@ -364,7 +364,7 @@ public final class NeoSettings {
 
     /**
      * Donde sale lo que te pasa en el turno del rival.
-     * {@code 0} en la esquina, sin parar ({@code NoticeStack}, de fabrica) ·
+     * {@code 0} en la pestaña del registro, sin parar (de fabrica) ·
      * {@code 1} en el centro, esperando a que pulses ({@code PromptBanner.showAlert}).
      */
     public static final String NEWS_STYLE = "newsStyle";

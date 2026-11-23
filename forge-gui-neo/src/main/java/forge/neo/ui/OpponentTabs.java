@@ -146,13 +146,18 @@ public class OpponentTabs extends HBox {
 
         for (final PlayerView p : opponents) {
             final boolean ally = forge.neo.match.NeoTeams.isAlly(me, p);
-            final Label tab = new Label(NeoText.get(ally ? "tabs.ally" : "tabs.opponent",
+            final boolean active = p.equals(activeTurn);
+            final String caption = NeoText.get(ally ? "tabs.ally" : "tabs.opponent",
                     forge.neo.match.PlayerName.of(p), p.getLife(),
-                    p.getZoneSize(ZoneType.Battlefield)));
+                    p.getZoneSize(ZoneType.Battlefield));
+            final Label tab = new Label(active ? "◆  " + caption : caption);
             tab.getStyleClass().add("opponent-tab");
             tab.pseudoClassStateChanged(ALLY, ally);
             tab.pseudoClassStateChanged(SELECTED, p.equals(selected));
-            tab.pseudoClassStateChanged(ACTIVE, p.equals(activeTurn));
+            tab.pseudoClassStateChanged(ACTIVE, active);
+            if (active) {
+                tab.setAccessibleText(NeoText.get("bar.turn") + " — " + caption);
+            }
             final int[] seen = handReveal == null ? null : handReveal.apply(p);
             if (seen != null && (seen[0] > 0 || seen[1] > 0)) {
                 tab.pseudoClassStateChanged(REVEALED, seen[1] == 0);

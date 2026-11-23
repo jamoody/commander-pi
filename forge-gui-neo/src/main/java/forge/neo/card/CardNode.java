@@ -130,6 +130,7 @@ public class CardNode extends StackPane {
     private final Label ptBadge = new Label();
     private final Label damageBadge = new Label();
     private final Label rankBadge = new Label();
+    private ImageView sicknessIcon;
     
     private final Label taxBadge = new Label();
     private int commanderTax;
@@ -428,6 +429,7 @@ public class CardNode extends StackPane {
         }
 
         refreshKeywords();
+        refreshSicknessIcon(card != null && card.isSick());
 
         applyAdvance(false);
     }
@@ -555,6 +557,8 @@ public class CardNode extends StackPane {
             
             setFoil(false);
             refreshKeywords();
+            refreshSicknessIcon(false);
+            pseudoClassStateChanged(SICK, false);
             return;
         }
         final CardStateView st = shownState();
@@ -658,7 +662,9 @@ public class CardNode extends StackPane {
         setTapped(card.isTapped(), stateShown);
         stateShown = true;
         setAdvanced(card.isAttacking() || card.isBlocking());
-        pseudoClassStateChanged(SICK, card.isSick());
+        final boolean sick = card.isSick();
+        refreshSicknessIcon(sick);
+        pseudoClassStateChanged(SICK, sick);
         pseudoClassStateChanged(ATTACKING, card.isAttacking());
         pseudoClassStateChanged(BLOCKING, card.isBlocking());
         pseudoClassStateChanged(COMMANDER, card.isCommander());
@@ -836,6 +842,30 @@ public class CardNode extends StackPane {
     private static final boolean KEYWORDS_ALL_TEST = Boolean.getBoolean("neo.kwbadges.all");
 
     private static final double KEYWORD_MIN_CARD_WIDTH = 50;
+
+    private void refreshSicknessIcon(final boolean sick) {
+        final boolean show = sick && badgesVisible;
+        if (!show && sicknessIcon == null) {
+            return;
+        }
+        final double size = Math.max(12, cardWidth * 0.23);
+        if (sicknessIcon == null) {
+            sicknessIcon = KeywordIcon.view(forge.localinstance.skin.FSkinProp.IMG_SUMMONSICK, size);
+            if (sicknessIcon == null) {
+                return;
+            }
+            sicknessIcon.getStyleClass().add("card-summoning-sick-icon");
+            sicknessIcon.setAccessibleText(forge.neo.NeoText.get("tutorial.mesa.sick.title"));
+            StackPane.setAlignment(sicknessIcon, Pos.BOTTOM_LEFT);
+            getChildren().add(sicknessIcon);
+        }
+        sicknessIcon.setFitWidth(size);
+        sicknessIcon.setFitHeight(size);
+        final double inset = cardWidth * 0.04;
+        final double bottom = fallback.isVisible() ? cardWidth * 0.19 : inset;
+        StackPane.setMargin(sicknessIcon, new javafx.geometry.Insets(0, 0, bottom, inset));
+        sicknessIcon.setVisible(show);
+    }
 
     private void refreshKeywords() {
         final boolean inPlay = card != null && ZoneType.Battlefield == card.getZone();

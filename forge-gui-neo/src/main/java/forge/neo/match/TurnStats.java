@@ -36,14 +36,14 @@ public final class TurnStats {
                       int spells, int toGraveyard, List<String> graveyardNames, int discarded,
                       int sacrificed, int tokens, int lands) { }
 
-    /** El turno entero: su numero, de quien es y los jugadores, tu el primero. */
-    public record Snapshot(int turn, String activeName, int spellsAll, List<Row> rows) { }
+    /** El turno entero: su ronda, de quien es y los jugadores, tu el primero. */
+    public record Snapshot(int round, String activeName, int spellsAll, List<Row> rows) { }
 
     private TurnStats() {
     }
 
     /** {@code null} si no hay partida local que leer (un invitado en red). */
-    public static Snapshot read(final AbstractGuiGame ui, final PlayerView me) {
+    public static Snapshot read(final AbstractGuiGame ui, final PlayerView me, final int round) {
         if (ui == null) {
             return null;
         }
@@ -64,7 +64,7 @@ public final class TurnStats {
             for (final Player p : order) {
                 rows.add(row(p, p.equals(active), cast));
             }
-            return new Snapshot(game.getPhaseHandler().getTurn(),
+            return new Snapshot(round,
                     active == null ? "" : active.getName(), cast == null ? -1 : cast.size(), rows);
         } catch (final RuntimeException e) {
             return null;

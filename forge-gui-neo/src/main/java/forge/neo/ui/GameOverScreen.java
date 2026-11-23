@@ -81,10 +81,10 @@ public class GameOverScreen extends VBox {
         return this;
     }
 
-    public GameOverScreen(final boolean won, final String winner, final int turns,
+    public GameOverScreen(final boolean won, final String winner, final int round,
                           final NeoMatchUI.Ending ending,
                           final Consumer<NextGameDecision> onDecision) {
-        this(won, winner, turns, ending, true, 0, 0, onDecision);
+        this(won, winner, round, ending, true, 0, 0, onDecision);
     }
 
     /**
@@ -101,18 +101,18 @@ public class GameOverScreen extends VBox {
      *                   partida, que son la inmensa mayoria)
      * @param totalGames cuantas partidas tiene el partido, o 0 si no aplica
      */
-    public GameOverScreen(final boolean won, final String winner, final int turns,
+    public GameOverScreen(final boolean won, final String winner, final int round,
                           final NeoMatchUI.Ending ending, final boolean matchOver,
                           final int gameNumber, final int totalGames,
                           final Consumer<NextGameDecision> onDecision) {
-        this(won, winner, turns, ending, matchOver, gameNumber, totalGames, false, onDecision);
+        this(won, winner, round, ending, matchOver, gameNumber, totalGames, false, onDecision);
     }
 
     /**
      * @param hotSeat varias personas en el mismo aparato: no hay "has ganado" ni
      *                "has perdido" que valga para todas, asi que se dice quien
      */
-    public GameOverScreen(final boolean won, final String winner, final int turns,
+    public GameOverScreen(final boolean won, final String winner, final int round,
                           final NeoMatchUI.Ending ending, final boolean matchOver,
                           final int gameNumber, final int totalGames, final boolean hotSeat,
                           final Consumer<NextGameDecision> onDecision) {
@@ -141,11 +141,11 @@ public class GameOverScreen extends VBox {
             }
             detail.append(NeoText.get("over.winner", winner));
         }
-        if (turns > 0) {
+        if (round > 0) {
             if (detail.length() > 0) {
                 detail.append("  ·  ");
             }
-            detail.append(NeoText.get("over.turns", turns));
+            detail.append(NeoText.get("over.round", round));
         }
         final Label sub = new Label(detail.toString());
         sub.getStyleClass().add("home-subtitle");

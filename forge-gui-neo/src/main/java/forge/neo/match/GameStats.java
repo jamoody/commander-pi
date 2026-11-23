@@ -110,7 +110,7 @@ public final class GameStats {
                     && Boolean.getBoolean("neo.stats.print")) {
                 // -Dneo.stats.print=true: el resumen por la consola al acabar,
                 // en cualquier modo (para probarlo viendo a la IA).
-                summary(null).forEach(l -> System.out.println("[stats] " + l));
+                summary(null, 0).forEach(l -> System.out.println("[stats] " + l));
             }
         } catch (final RuntimeException e) {
             // Es un resumen: nunca puede tumbar la partida.
@@ -249,11 +249,10 @@ public final class GameStats {
      *
      * @param you el jugador que mira (su "tu"), o null
      */
-    public synchronized List<String> summary(final PlayerView you) {
+    public synchronized List<String> summary(final PlayerView you, final int round) {
         final List<String> out = new ArrayList<>();
-        final Game g = game.get();
-        if (g != null) {
-            out.add(NeoText.get("stats.turns", g.getPhaseHandler().getTurn()));
+        if (round > 0) {
+            out.add(NeoText.get("over.round", round));
         }
         final Integer me = you == null ? null : you.getId();
 

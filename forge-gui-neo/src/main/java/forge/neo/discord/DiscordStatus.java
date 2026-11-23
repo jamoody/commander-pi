@@ -138,7 +138,7 @@ public final class DiscordStatus {
      * @param seats    cuantos asientos son tuyos (0 = estas mirando)
      * @param net      si es una partida en red
      */
-    public static void game(final GameView view, final int seats, final boolean net) {
+    public static void game(final GameView view, final int seats, final boolean net, final int round) {
         // Con la presencia apagada ni se componen las frases. Esto lo llama el
         // hilo del motor en CADA cambio de fase, tambien en los comprobadores
         // sin ventana: trabajar para tirarlo seria trabajar en el peor sitio.
@@ -147,7 +147,7 @@ public final class DiscordStatus {
         }
         final int players = view.getPlayers() == null ? 0 : view.getPlayers().size();
         DiscordRich.update(gameDetails(format(view), players - Math.max(seats, 0), seats, net),
-                gameState(view.getTurn()));
+                gameState(round));
     }
 
     /**
@@ -180,8 +180,8 @@ public final class DiscordStatus {
         return format;
     }
 
-    /** El renglon de abajo. El turno 0 es antes de repartir: no se ensenya. */
-    static String gameState(final int turn) {
-        return turn > 0 ? NeoText.get("discord.turn", turn) : null;
+    /** El renglon de abajo. La ronda 0 es antes de repartir: no se ensenya. */
+    static String gameState(final int round) {
+        return round > 0 ? NeoText.get("round.number", round) : null;
     }
 }

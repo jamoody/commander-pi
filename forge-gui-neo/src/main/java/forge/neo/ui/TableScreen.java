@@ -22,7 +22,11 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -63,6 +67,11 @@ public class TableScreen extends Pane {
     
     private final Region sideSpace = new Region();
     private final VBox stackBox = new VBox(6);
+    private final VBox stackContent = new VBox(6);
+    private final ToggleButton stackTab = new ToggleButton(NeoText.get("table.stack"));
+    private final ToggleButton logTab = new ToggleButton(NeoText.get("table.log"));
+    private final ListView<String> eventLog = new ListView<>();
+    private boolean stackOverflows;
     private final ActionBar actionBar = new ActionBar();
     private final CombatOverlay combatOverlay = new CombatOverlay();
     
@@ -209,13 +218,47 @@ public class TableScreen extends Pane {
         combatLine.getStyleClass().add("combat-line");
         hand.getStyleClass().add("hand-area");
 
-        final Label stackTitle = new Label(NeoText.get("table.stack"));
-        stackTitle.getStyleClass().add("caption");
         stackBox.getStyleClass().add("stack-box");
         stackBox.setPadding(new Insets(8, 10, 8, 10));
+        stackBox.setMinHeight(0);
+        final ToggleGroup tabs = new ToggleGroup();
+        for (final ToggleButton tab : List.of(stackTab, logTab)) {
+            tab.getStyleClass().add("segment");
+            tab.setToggleGroup(tabs);
+            tab.setOnAction(e -> {
+                tab.setSelected(true);
+                selectStackTab(tab == logTab);
+            });
+        }
+        stackTab.setSelected(true);
+
+        eventLog.getStyleClass().add("stack-event-log");
+        eventLog.setPlaceholder(new Label(NeoText.get("table.stack.empty")));
+        eventLog.setMinHeight(0);
+        eventLog.setPrefHeight(220);
+        eventLog.setCellFactory(view -> new ListCell<>() {
+            {
+                setWrapText(true);
+                prefWidthProperty().bind(view.widthProperty().subtract(24));
+                setMinWidth(0);
+            }
+
+            @Override
+            protected void updateItem(final String text, final boolean empty) {
+                super.updateItem(text, empty);
+                setText(empty ? null : text);
+            }
+        });
+        eventLog.setVisible(false);
+        eventLog.setManaged(false);
+        stackContent.setMinHeight(0);
+        VBox.setVgrow(stackContent, Priority.ALWAYS);
+        VBox.setVgrow(eventLog, Priority.ALWAYS);
+
         final Label stackEmpty = new Label(NeoText.get("table.stack.empty"));
         stackEmpty.getStyleClass().add("hud-sub");
-        stackBox.getChildren().addAll(stackTitle, stackEmpty);
+        stackContent.getChildren().add(stackEmpty);
+        stackBox.getChildren().addAll(new HBox(5, stackTab, logTab), stackContent, eventLog);
 
         VBox.setVgrow(sideSpace, Priority.ALWAYS);
         side = new VBox(10, stackBox, sideSpace, actionBar);
@@ -228,6 +271,9 @@ public class TableScreen extends Pane {
         stackChip.setVisible(false);
         stackChip.setOnAction(e -> {
             stackPeek = !stackPeek;
+            if (stackPeek && logTab.isSelected()) {
+                selectStackTab(true);
+            }
             requestLayout();
         });
 
@@ -300,7 +346,7 @@ public class TableScreen extends Pane {
 
         getChildren().addAll(opponentTabs, opponentBar, viewport,
                 selfBar, hand, commandZone, phaseRail, side, combatOverlay, impactLayer, logButton, turnButton, menuButton, chatButton, cooldownBadge,
-                stackChip, promptBanner, notices, turnBanner, coinFlip, diceRoll, playerDetails, zoomBadge, spotlight,
+                stackChip, promptBanner, turnBanner, coinFlip, diceRoll, playerDetails, zoomBadge, spotlight,
                 handPeek, overlay, menuOverlay, zoomOverlay, curtain);
         curtain.getStyleClass().add("hotseat-curtain");
 
@@ -423,7 +469,7 @@ public class TableScreen extends Pane {
         stackChip.setText(stackSize == 0 ? NeoText.get("table.stack")
                 : NeoText.get("table.stack.count", stackSize));
         stackChip.pseudoClassStateChanged(ACTIVE_STACK, stackSize > 0);
-        if (stackSize == 0) {
+        if (stackSize == 0 && !logTab.isSelected()) {
             stackPeek = false;
         }
     }
@@ -643,12 +689,6 @@ public class TableScreen extends Pane {
 
         
 
-        if (notices.hasNotices()) {
-            final double nw = Math.min(380, Math.max(220, contentW * 0.34));
-            final double nh = Math.min(boardH - PAD * 2, notices.prefHeight(nw));
-            notices.resizeRelocate(contentW - PAD - nw, boardTop + PAD, nw, nh);
-        }
-
         if (!barBesideHand) {
             selfBar.resizeRelocate(0, y, contentW, selfBarH);
         }
@@ -794,7 +834,6 @@ public class TableScreen extends Pane {
 
     private final javafx.scene.control.Label zoomBadge = new javafx.scene.control.Label();
 
-    private final NoticeStack notices = new NoticeStack();
 
     
 
@@ -809,15 +848,6 @@ public class TableScreen extends Pane {
     
 
     
-
-    public void showNotice(final String text) {
-        notices.push(text);
-        requestLayout();
-    }
-
-    public NoticeStack getNotices() {
-        return notices;
-    }
 
     private void installBoardZoom() {
         zoomBadge.getStyleClass().add("zoom-badge");
@@ -1549,7 +1579,7 @@ public class TableScreen extends Pane {
     }
 
     public void setStack(final Iterable<StackItemView> items, final PlayerView me) {
-        stackBox.getChildren().clear();
+        stackContent.getChildren().clear();
         stackRows.clear();
 
         final List<StackItemView> list = new ArrayList<>();
@@ -1574,9 +1604,8 @@ public class TableScreen extends Pane {
         for (final forge.neo.match.StackGroups.Run run : runs) {
             shown.add(run.first());
         }
-        final boolean overflow = shown.size() > visibleRows();
-        VBox.setVgrow(stackBox, overflow ? Priority.ALWAYS : Priority.NEVER);
-        VBox.setVgrow(sideSpace, overflow ? Priority.NEVER : Priority.ALWAYS);
+        stackOverflows = shown.size() > visibleRows();
+        updateStackPanelGrowth();
 
         final Label title = new Label(list.isEmpty()
                 ? NeoText.get("table.stack")
@@ -1584,14 +1613,13 @@ public class TableScreen extends Pane {
         title.getStyleClass().add("caption");
 
         if (list.isEmpty()) {
-            stackBox.getChildren().add(title);
             final Label empty = new Label(NeoText.get("table.stack.empty"));
             empty.getStyleClass().add("hud-sub");
-            stackBox.getChildren().add(empty);
+            stackContent.getChildren().add(empty);
             return;
         }
 
-        stackBox.getChildren().add(stackHeader(title, list, me));
+        stackContent.getChildren().add(stackHeader(title, list, me));
 
         final VBox rows = new VBox(2);
         rows.getChildren().add(topRow(runs.get(0).first(), runs.get(0).count(), me));
@@ -1606,11 +1634,46 @@ public class TableScreen extends Pane {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefViewportHeight(viewportHeight(shown));
 
+        scroll.setMinHeight(0);
         scroll.setMaxHeight(Double.MAX_VALUE);
         VBox.setVgrow(scroll, Priority.ALWAYS);
-        stackBox.getChildren().add(scroll);
+        stackContent.getChildren().add(scroll);
         
         applyStackTargets();
+    }
+
+    private void selectStackTab(final boolean showLog) {
+        stackContent.setManaged(!showLog);
+        stackContent.setVisible(!showLog);
+        eventLog.setManaged(showLog);
+        eventLog.setVisible(showLog);
+        if (showLog) {
+            logTab.pseudoClassStateChanged(UNREAD, false);
+            if (!eventLog.getItems().isEmpty()) {
+                eventLog.scrollTo(0);
+            }
+        }
+        updateStackPanelGrowth();
+        requestLayout();
+    }
+
+    private void updateStackPanelGrowth() {
+        final boolean grow = logTab.isSelected() || stackOverflows;
+        VBox.setVgrow(stackBox, grow ? Priority.ALWAYS : Priority.NEVER);
+        VBox.setVgrow(sideSpace, grow ? Priority.NEVER : Priority.ALWAYS);
+    }
+
+    public void appendEventLog(final String text) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        eventLog.getItems().add(0, text);
+        logTab.pseudoClassStateChanged(UNREAD, !logTab.isSelected() || (folded && !stackPeek));
+    }
+
+    public void clearEventLog() {
+        eventLog.getItems().clear();
+        logTab.pseudoClassStateChanged(UNREAD, false);
     }
 
     private Region stackHeader(final Label title, final List<StackItemView> list,
@@ -2174,7 +2237,7 @@ public class TableScreen extends Pane {
 
     public void showTurnStats(final java.util.function.Supplier<forge.neo.match.TurnStats.Snapshot> source) {
         if (source == null || source.get() == null) {
-            showNotice(NeoText.get("turnStats.localOnly"));
+            Toast.show(NeoText.get("turnStats.localOnly"));
             return;
         }
         final TurnStatsView view = new TurnStatsView(source, menuOverlay::hide);
@@ -2725,12 +2788,9 @@ public class TableScreen extends Pane {
         return enginePausable && forge.neo.NeoSettings.pauseWhileReading();
     }
 
-    public void announceTurn(final boolean yours, final String who, final int turn) {
-        announceTurn(yours, who, turn, 0);
-    }
-
-    public void announceTurn(final boolean yours, final String who, final int turn, final int round) {
-        turnBanner.announce(yours, who, turn, round);
+    public void announceTurn(final boolean yours, final String who, final int round) {
+        turnBanner.announce(yours, who, round);
+        phaseRail.setTurnOwner(yours, who, round);
         requestLayout();
     }
 

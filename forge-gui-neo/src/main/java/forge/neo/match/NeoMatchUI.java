@@ -196,11 +196,6 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
 
     private volatile RoundCounter rounds = new RoundCounter();
 
-    private int shownRound(final GameView gv) {
-        final int r = gv == null ? 0 : rounds.round(gv);
-        return RoundCounter.enabled() ? r : 0;
-    }
-
     private volatile DetailLog detail;
     private int lastTurn = -1;
 
@@ -1319,12 +1314,8 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
 
         final boolean yours = isLocalPlayer(player);
         final String who = nameOf(player);
-        final int turn = getGameView() == null ? 0 : getGameView().getTurn();
-        final int round = shownRound(getGameView());
-        runOnUi(() -> {
-            t.announceTurn(yours, who, turn, round);
-            t.getPhaseRail().setTurnOwner(yours, who);
-        });
+        final int round = rounds.round(getGameView());
+        runOnUi(() -> t.announceTurn(yours, who, round));
     }
 
     @Override
@@ -1482,7 +1473,8 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
 
     private void updateDiscord() {
         try {
-            forge.neo.discord.DiscordStatus.game(getGameView(), discordSeats, isNetGame());
+            final GameView gv = getGameView();
+            forge.neo.discord.DiscordStatus.game(gv, discordSeats, isNetGame(), rounds.round(gv));
         } catch (final RuntimeException e) {
             trace("Discord: %s", e);
         }
@@ -1977,7 +1969,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
 
         if (forge.neo.NeoSettings.getInt(forge.neo.NeoSettings.NEWS_STYLE, 0) == 0) {
             final forge.neo.ui.TableScreen t = table;
-            uiRunLater(() -> t.showNotice(text));
+            uiRunLater(() -> t.appendEventLog(text));
             return false;
         }
 
@@ -2188,7 +2180,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         });
 
         {
-            table.enableTurnStats(() -> TurnStats.read(this, localPlayer()));
+            table.enableTurnStats(() -> TurnStats.read(this, localPlayer(), rounds.round(getGameView())));
         }
         
         
@@ -2633,7 +2625,13 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         
         
 
-        uiRunLater(() -> table.forgetEngineDialogs());
+        synchronized (pendingNews) {
+            pendingNews.clear();
+        }
+        uiRunLater(() -> {
+            table.forgetEngineDialogs();
+            table.clearEventLog();
+        });
         gameOverShowing = false;
         closeDeferred = false;
 
@@ -2877,7 +2875,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         ? forge.util.Localizer.getInstance().getMessage("lblTeam")
                                 + " " + (winningTeam + 1)
                         : gv.getWinningPlayerName();
-        final int turns = gv == null ? 0 : gv.getTurn();
+        final int round = rounds.round(gv);
 
         final boolean matchOver = ending == Ending.NET
                 || gv == null || gv.isMatchOver();
@@ -2888,7 +2886,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         final boolean hotSeatOver = hotSeat();
 
         ui.runLater(() -> later(GAME_OVER_BREATH_MS, () -> showFaded(lookButtons(gv, new GameOverScreen(
-                won, winner, turns, ending, matchOver, gameNumber, totalGames, hotSeatOver,
+                won, winner, round, ending, matchOver, gameNumber, totalGames, hotSeatOver,
                 decision -> {
                     table.getOverlay().hide();
                     gameOverShowing = false;
@@ -2955,12 +2953,12 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         final Runnable openStats = stats == null ? null : () -> {
             final forge.neo.ui.Overlay menu = table.getMenuOverlay();
             menu.setOnBackgroundClick(menu::hide);
-            menu.show(new forge.neo.ui.GameStatsView(stats.summary(localPlayer()), menu::hide));
+            menu.show(new forge.neo.ui.GameStatsView(stats.summary(localPlayer(), rounds.round(gv)), menu::hide));
         };
         screen.addStatsButton(openStats);
 
         if (openStats != null && Boolean.getBoolean("neo.stats.open")) {
-            stats.summary(localPlayer()).forEach(l -> System.out.println("[stats] " + l));
+            stats.summary(localPlayer(), rounds.round(gv)).forEach(l -> System.out.println("[stats] " + l));
             openStats.run();
         }
         return screen;
@@ -3116,11 +3114,17 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         final StringBuilder sb = new StringBuilder();
         sb.append(mine ? NeoText.get("turn.yours")
                 : NeoText.get("prompt.plays", nameOf(active)));
+        final int round = rounds.round(gv);
         sb.append(System.lineSeparator());
-        sb.append(forge.neo.ui.TurnBanner.turnText(gv.getTurn(), shownRound(gv)));
+        if (round > 0) {
+            sb.append(NeoText.get("round.number", round));
+        }
         final String phase = forge.neo.ui.PhaseRail.nameOf(gv.getPhase());
         if (!phase.isEmpty()) {
-            sb.append("  ·  ").append(phase);
+            if (round > 0) {
+                sb.append("  ·  ");
+            }
+            sb.append(phase);
         }
         final int onStack = gv.getStack() == null ? 0 : gv.getStack().size();
         if (onStack > 0) {
@@ -3727,11 +3731,13 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
             }
         }
         
-        final String shownOk = tapToPayPending()
-                ? NeoText.get("taptopay.ok") : okLabel;
         if (interactive()) {
 
             final boolean optionalPayment = payingMana && isOptionalPayment();
+            final boolean canDeclinePayment = optionalPayment && cancelEnabled;
+            final String shownOk = canDeclinePayment ? NeoText.get("mana.pay")
+                    : tapToPayPending() ? NeoText.get("taptopay.ok") : okLabel;
+            final String shownCancel = canDeclinePayment ? NeoText.get("mana.dontPay") : cancelLabel;
             if (optionalPayment) {
                 noteOptionalPayment();
             }
@@ -3768,7 +3774,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
             final UiDispatcher ui = uiDispatcher();
             if (ui != null) {
                 ui.runLater(() -> {
-                    table.getActionBar().setButtons(shownOk, cancelLabel, okEnabled, cancelEnabled);
+                    table.getActionBar().setButtons(shownOk, shownCancel, okEnabled, cancelEnabled);
                     table.getActionBar().setPlayerChoices(playerChoices);
                     table.getActionBar().setResolveAll(resolveAll > 0
                                     ? NeoText.get("stack.resolveAll", resolveAll) : null,

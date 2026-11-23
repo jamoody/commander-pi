@@ -95,6 +95,7 @@ public class PhaseRail extends VBox {
     private java.util.function.Predicate<PhaseType> theirStops;
     private final Label mineTab = new Label(NeoText.get("phase.stops.mine"));
     private final Label theirTab = new Label(NeoText.get("phase.stops.theirs"));
+    private final Label roundLabel = new Label();
     private final javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(4);
 
     public PhaseRail() {
@@ -103,7 +104,12 @@ public class PhaseRail extends VBox {
         setPadding(new Insets(5, 10, 5, 10));
         setAlignment(Pos.TOP_LEFT);
 
-        title.getStyleClass().add("caption");
+        title.getStyleClass().addAll("caption", "turn-owner");
+        title.setMinWidth(0);
+        roundLabel.getStyleClass().addAll("caption", "round-number");
+        roundLabel.setMinWidth(Label.USE_PREF_SIZE);
+        roundLabel.setVisible(false);
+        roundLabel.setManaged(false);
         final javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
         for (final Label tab : new Label[] {mineTab, theirTab}) {
@@ -119,7 +125,7 @@ public class PhaseRail extends VBox {
             });
         }
         header.setAlignment(Pos.CENTER_LEFT);
-        header.getChildren().addAll(title, spacer, mineTab, theirTab);
+        header.getChildren().addAll(title, roundLabel, spacer, mineTab, theirTab);
         getChildren().add(header);
         setEditingMine(true);
 
@@ -181,11 +187,15 @@ public class PhaseRail extends VBox {
      * otro sitio porque el rail es lo que ya se mira para saber por donde va el
      * turno — la pregunta de al lado.
      */
-    public void setTurnOwner(final boolean yours, final String who) {
+    public void setTurnOwner(final boolean yours, final String who, final int round) {
         title.setText(yours ? NeoText.get("turn.yours")
                 : NeoText.get("turn.theirs",
                         who == null ? "?" : who.toUpperCase(java.util.Locale.ROOT)));
+        title.pseudoClassStateChanged(CURRENT, true);
         title.pseudoClassStateChanged(YOURS, yours);
+        roundLabel.setText(round > 0 ? NeoText.get("round.number", round) : "");
+        roundLabel.setVisible(round > 0);
+        roundLabel.setManaged(round > 0);
         // Solo al CAMBIAR de turno: esto se llama en cada repintado, y si no
         // se miraba, elegir la otra pestanya a mano duraba un instante.
         if (lastOwner == null || lastOwner != yours) {
