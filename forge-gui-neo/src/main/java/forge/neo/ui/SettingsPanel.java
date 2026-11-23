@@ -664,14 +664,6 @@ public class SettingsPanel extends VBox {
 
         tab(Tab.TABLE);
 
-        getChildren().add(toggleRow(NeoText.get("settings.showRound"),
-                forge.neo.match.RoundCounter.enabled(),
-                on -> {
-                    NeoSettings.setBool(forge.neo.match.RoundCounter.SETTING, on);
-                    NeoSettings.save();
-                    host.refreshTable();
-                }));
-
         getChildren().add(toggleRow(NeoText.get("settings.allBoards"),
                 NeoSettings.getBool(NeoSettings.ALL_BOARDS, false),
                 on -> {

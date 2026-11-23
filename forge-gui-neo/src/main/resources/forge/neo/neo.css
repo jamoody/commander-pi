@@ -925,11 +925,24 @@
     -fx-text-fill: -neo-accent;
 }
 
-/* La cabecera del rail dice de quien es el turno, y se queda (el cartel dura un
-   segundo; esto no). */
-.caption:yours {
-    -fx-text-fill: -neo-accent;
+/* Permanent turn label above the phase controls. */
+.turn-owner:current {
+    -fx-background-color: #f0c477;
+    -fx-background-radius: 4;
+    -fx-text-fill: #141a22;
+    -fx-font-size: 1.08em;
     -fx-font-weight: bold;
+    -fx-padding: 3 10;
+}
+
+.turn-owner:current:yours {
+    -fx-background-color: #97dbfa;
+}
+
+.round-number {
+    -fx-font-size: 0.9em;
+    -fx-text-fill: -neo-text;
+    -fx-padding: 0 5;
 }
 
 .avatar {
@@ -962,12 +975,16 @@
 }
 
 .turn-mark {
-    -fx-font-size: 0.692em;
+    -fx-font-size: 0.85em;
     -fx-font-weight: bold;
-    -fx-text-fill: -neo-table-deep;
-    -fx-background-color: -neo-accent;
-    -fx-background-radius: 3;
-    -fx-padding: 1 6 1 6;
+    -fx-text-fill: #141a22;
+    -fx-background-color: #f0c477;
+    -fx-background-radius: 4;
+    -fx-padding: 2 7;
+}
+
+.player-bar-self .turn-mark {
+    -fx-background-color: #97dbfa;
 }
 
 .zone-count {
@@ -1337,14 +1354,8 @@
     -fx-border-color: transparent transparent -neo-accent transparent;
 }
 
-/* Punto ambar en el que tiene el turno. */
-.opponent-tab:active {
-    -fx-text-fill: -neo-warn;
-}
-
 /* Partida por equipos (NeoTeams): el de tu lado, en verde "permitido".
-   Va despues de :active a proposito: que sea su turno ya lo dice la barra,
-   y lo que la pestanya tiene que decir antes de clicarla es de que lado es. */
+   El texto de la pestaña también indica si es un aliado. */
 .opponent-tab:ally {
     -fx-text-fill: -neo-valid;
 }
@@ -2670,30 +2681,6 @@
 .prompt-banner-btn {
     -fx-font-size: 1.05em;
     -fx-padding: 9 26 9 26;
-}
-
-/* Lo que te pasa en el turno del rival, arriba a la derecha y sin parar */
-.notice-card {
-    -fx-background-color: rgba(27, 33, 42, 0.94);
-    -fx-background-radius: 6;
-    -fx-border-color: transparent transparent transparent -neo-warn;
-    -fx-border-width: 0 0 0 3;
-    -fx-padding: 8 10 8 12;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.6), 14, 0.15, 0, 3);
-}
-
-.notice-card:hover {
-    -fx-background-color: rgba(36, 44, 56, 0.97);
-}
-
-.notice-text {
-    -fx-font-size: 0.95em;
-    -fx-text-fill: -neo-text;
-}
-
-.notice-close {
-    -fx-font-size: 1.1em;
-    -fx-text-fill: -neo-text-dim;
 }
 
 /* "● REC" en la mesa mientras se graba una macro */
@@ -4034,10 +4021,15 @@
     -fx-border-color: rgba(181,150,97,.4) transparent transparent transparent;
     -fx-border-width: 1 0 0 0;
 }
+.table-root .player-bar-opponent:active {
+    -fx-background-color: linear-gradient(to right, #664925, #382c25 58%, #151b23);
+    -fx-border-color: #f0c477;
+    -fx-border-width: 2;
+}
 .table-root .player-bar-self:active {
-    -fx-background-color: linear-gradient(to right, rgba(30,63,79,.92), rgba(15,29,39,.82), rgba(9,16,23,.7));
-    -fx-border-color: #66bde8 transparent transparent transparent;
-    -fx-border-width: 2 0 0 0;
+    -fx-background-color: linear-gradient(to right, #245971, #1d3c4d 58%, #141f2a);
+    -fx-border-color: #97dbfa;
+    -fx-border-width: 2;
 }
 .table-root .player-bar:active .avatar {
     -fx-stroke: #ebc482;
@@ -4072,6 +4064,26 @@
 .table-root .stack-box {
     -fx-background-color: rgba(16,23,30,.86); -fx-border-color: #68533c;
     -fx-background-radius: 3; -fx-border-radius: 3;
+}
+.stack-box .segment:unread {
+    -fx-text-fill: -neo-warn;
+    -fx-border-color: -neo-warn;
+}
+.stack-event-log {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.stack-event-log .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -neo-text;
+    -fx-border-color: transparent transparent -neo-line transparent;
+    -fx-padding: 7 5;
+}
+.stack-event-log .list-cell:empty {
+    -fx-border-color: transparent;
+}
+.stack-event-log .label {
+    -fx-text-fill: -neo-text-dim;
 }
 .table-root .action-bar {
     -fx-background-color: linear-gradient(to bottom, #222c34, #121a22);
@@ -4394,6 +4406,15 @@
     -fx-border-color: transparent transparent -neo-accent transparent;
 }
 .opponent-tab-pick { -fx-fill: -neo-accent; }
+
+.opponent-tab:active {
+    -fx-background-color: #664925;
+    -fx-text-fill: #fff0d0;
+    -fx-font-weight: bold;
+}
+.opponent-tab:active:selected {
+    -fx-border-color: transparent transparent -neo-accent transparent;
+}
 
 /* Un aviso que se va solo, abajo y en medio de la ventana (forge.neo.ui.Toast):
    "se ha abierto en tu navegador". Panel con el borde del acento, que es lo

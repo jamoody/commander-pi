@@ -1,5 +1,32 @@
 # Commander Pi
 
+## Commander UI improvements (2026-11-23 handoff)
+
+The Windows UI now has a persistent high-contrast turn-owner badge, stronger active-seat
+highlighting and a diamond on the active opponent tab. Event summaries appear in a scrollable
+Log tab beside Stack, with an unread marker. Optional effect mana payments show Pay and
+Don't pay. The table, turn announcement and game results display rounds around the table.
+Creatures with summoning sickness show Forge's original icon, which follows the engine's
+sickness and haste state.
+
+These shared UI changes are applied to main and ai-experiments. Development checkouts on
+this computer are under Documents/Codex/2026-11-13/i-co/work/commander-pi and commander-pi-ai.
+The latest experimental Windows package is under
+Documents/Codex/2026-11-13/i-co/outputs/Commander-AI-Windows-Summoning-Sickness.
+
+Windows Maven packaging passed with upstream tests and Checkstyle skipped. Targeted JavaFX
+checks covered the active-seat marker, Stack/Log switching and folded-panel behavior,
+optional-payment labels, round progression and reset, and sickness-icon updates including
+haste, resizing and reused nodes. A four-player opening-hand smoke check reached the human
+turn and conceded to the menu. These checks were performed during the November 13 session.
+The payment fixtures exercised the real payment input with Esper Sentinel and Rhystic Study
+card sources. They did not play out full scripted trigger-resolution scenarios.
+Saved check sources and output are in verification/artifacts/UI-Improvements-2026-11-13.zip.
+
+Round counting follows normal seat progression and ignores flagged extra turns. A view
+first attached mid-game estimates earlier rounds. Network turn-order reversals and
+full-match AI strength remain unverified. Raspberry Pi validation is still pending.
+
 A Commander-only adaptation of [Neo Forge](https://github.com/AdrianLopez98/NeoForge), using the [Forge](https://github.com/Card-Forge/forge) rules engine. The intended device is a Raspberry Pi 5 with a custom controller. Current development and verification are on Windows; Linux ARM64/Pi validation is still pending.
 
 ## Current baseline

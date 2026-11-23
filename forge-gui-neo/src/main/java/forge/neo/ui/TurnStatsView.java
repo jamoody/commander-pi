@@ -103,7 +103,8 @@ public class TurnStatsView extends VBox {
             return;
         }
         last = s;
-        subtitle.setText(NeoText.get("turnStats.subtitle", s.turn(), s.activeName()));
+        subtitle.setText(s.round() > 0
+                ? NeoText.get("turnStats.roundSubtitle", s.round(), s.activeName()) : s.activeName());
         storm.setText(s.spellsAll() < 0 ? "" : NeoText.get("turnStats.storm", s.spellsAll()));
 
         grid.getChildren().clear();
