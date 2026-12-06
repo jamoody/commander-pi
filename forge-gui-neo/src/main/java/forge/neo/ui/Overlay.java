@@ -53,6 +53,12 @@ public class Overlay extends StackPane {
         this.onBackgroundClick = handler;
     }
 
+    public boolean dismiss() {
+        if (!isShowing() || onBackgroundClick == null) { return false; }
+        onBackgroundClick.run();
+        return true;
+    }
+
     /**
      * Escape fuera de partida: cierra la capa de mas arriba que se cierra
      * clicando fuera, igual que ese clic.

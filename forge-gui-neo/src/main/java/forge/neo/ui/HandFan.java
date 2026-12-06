@@ -164,6 +164,21 @@ public class HandFan extends Pane {
         return cards;
     }
 
+    public void reveal(final CardNode card) {
+        if (!cards.contains(card) || scrollMax <= 0) {
+            return;
+        }
+        final double left = card.getLayoutX();
+        final double right = left + card.getWidth();
+        final double delta = left < EDGE_PAD ? left - EDGE_PAD
+                : Math.max(0, right - getWidth() + EDGE_PAD);
+        final double nextScroll = Math.max(0, Math.min(scrollMax, scrollX + delta));
+        if (Math.abs(nextScroll - scrollX) > 0.5) {
+            scrollX = nextScroll;
+            requestLayout();
+        }
+    }
+
     @Override
     protected void layoutChildren() {
         final int n = cards.size();

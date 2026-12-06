@@ -140,6 +140,8 @@ public class TableBinder {
         pending.set(false);
         final GameView gv = gameView;
         if (gv == null) {
+            forge.neo.peripheral.Lcd1602.ready();
+            forge.neo.peripheral.MatrixDisplays.ready();
             return;
         }
 
@@ -156,6 +158,8 @@ public class TableBinder {
             bottom = players.get(0);
         }
         bottomNow = bottom;
+        forge.neo.peripheral.Lcd1602.update(gv, bottom);
+        forge.neo.peripheral.MatrixDisplays.update(gv, self == null ? bottom : self);
 
         final List<PlayerView> opponents = new ArrayList<>();
         for (final PlayerView p : players) {
@@ -178,7 +182,7 @@ public class TableBinder {
             viewedOpponent = top;
         }
 
-        final boolean wanted = multiBoard() && !opponents.isEmpty();
+        final boolean wanted = (multiBoard() || forge.neo.NeoSettings.clamshell()) && !opponents.isEmpty();
         final int room = table.maxOpponentSeats();
         final boolean fits = wanted && room >= opponents.size();
         final int seats = fits ? opponents.size() : 1;

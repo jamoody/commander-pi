@@ -664,6 +664,14 @@ public class SettingsPanel extends VBox {
 
         tab(Tab.TABLE);
 
+        getChildren().add(toggleRow(NeoText.get("settings.clamshell"),
+                NeoSettings.clamshell(),
+                on -> {
+                    NeoSettings.setBool(NeoSettings.CLAMSHELL, on);
+                    NeoSettings.save();
+                    host.refreshTable();
+                }));
+
         getChildren().add(toggleRow(NeoText.get("settings.allBoards"),
                 NeoSettings.getBool(NeoSettings.ALL_BOARDS, false),
                 on -> {

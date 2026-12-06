@@ -47,5 +47,14 @@ app/*
 ''')
 (dest/'Start Commander.cmd').write_text('@echo off\ncd /d "%~dp0"\nstart "Commander" "runtime\\bin\\javaw.exe" @app/launch.args forge.neo.NeoMain ui\n')
 (dest/'Start Commander (Baseline AI).cmd').write_text('@echo off\ncd /d "%~dp0"\nstart "Commander - baseline AI" "runtime\\bin\\javaw.exe" @app/launch.args -Dforge.ai.disableStrategicThreat=true -Dforge.ai.disableOpponentAssessment=true forge.neo.NeoMain ui\n')
+(dest/'Start Commander (Clamshell).cmd').write_text(
+    (dest/'Start Commander.cmd').read_text().replace(
+        'forge.neo.NeoMain ui', '-Dneo.clamshell=true forge.neo.NeoMain ui'))
+(dest/'Start Commander (LCD preview).cmd').write_text(
+    (dest/'Start Commander (Clamshell).cmd').read_text().replace(
+        '-Dneo.clamshell=true', '-Dneo.clamshell=true -Dneo.lcdPreview=true'))
+(dest/'Start Commander (Matrix preview).cmd').write_text(
+    (dest/'Start Commander (LCD preview).cmd').read_text().replace(
+        '-Dneo.lcdPreview=true', '-Dneo.lcdPreview=true -Dneo.matrixPreview=true'))
 info={'resourceFilesRetained':files,'resourceFilesOmitted':omitted,'resourceBytesOmitted':omitted_bytes,'runtimeJars':len(list(app.glob('*.jar')))}
 (dest/'package-stats.json').write_text(json.dumps(info,indent=2));print(info)

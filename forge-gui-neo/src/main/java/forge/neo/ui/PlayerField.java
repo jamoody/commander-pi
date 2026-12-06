@@ -449,6 +449,12 @@ public class PlayerField extends Pane {
         return out;
     }
 
+    public void reveal(final CardNode card) {
+        creatureRow.reveal(card);
+        permanentRow.reveal(card);
+        landRow.reveal(card);
+    }
+
     // ---------------------------------------------------------------
 
     @Override

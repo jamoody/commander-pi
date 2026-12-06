@@ -1,5 +1,194 @@
 # Commander Pi
 
+## ABXY controls for Neo Forge (2026-11-26)
+
+The Unicorn Mini's logical buttons are assigned to Forge while the Sense joystick
+remains unassigned. TableScreen.controllerButton(ControllerButton) accepts one
+logical A/B/X/Y press on the JavaFX thread. Reserved keyboard transport bindings
+are F20=A, F21=B, F22=X, F23=Y; the ANO's F13-F19 mapping is unchanged.
+
+A invokes the current enabled primary action (confirm/pay/keep/pass), and B invokes
+the current enabled secondary action (decline/don't pay/cancel). Dialog actions
+are explicitly bound where confirmation semantics are known, independently of
+which answer has default styling. Arbitrary multi-option choices are not guessed.
+Mandatory dialogs without a decline action remain open. Consultation overlays
+can use their existing background-dismiss action for B. Modal inputs do not fall
+through to an underlying game prompt; text entry and the loading curtain block
+the controller shortcuts. Keyboard repeat is suppressed until release, including
+when the initial press was disabled. A physical adapter must send debounced presses.
+
+X toggles enlargement of the ANO-focused card. B closes enlargement without declining
+an underlying prompt. Enlarged cards now size to the lower 1024x600 display in
+clamshell mode. Y switches the existing sidebar between Log and Stack; in folded
+mode it opens Log and closes the floating panel when returning to Stack.
+
+The current local Windows package is outputs/Commander-AI-Windows-ABXY under this
+chat folder. Use Start Commander (Matrix preview).cmd for clamshell with both LCD
+and matrix previews, or Start Commander (Clamshell).cmd for the game alone.
+This implements the application-side bindings. Pi Zero GPIO/USB routing and
+emulator mode switching are still pending hardware integration; no emulator or
+Sense joystick inputs are bound by this change.
+
+Maven package passed with upstream tests and Checkstyle skipped. The engine-backed
+ABXY fixture covered real confirmation/card prompts, reversed/default answer order,
+disabled actions, held-key suppression across prompts, modal isolation, unknown
+choices, focused-card enlargement, lower-screen bounds, Stack/Log switching,
+text-entry blocking and thread checks. Evidence and fixture sources are saved in
+verification/artifacts/ABXY-Controls-2026-11-26.zip.
+
+## Life and commander-damage matrices (2026-11-25)
+
+The application publishes live RGB frames for the Unicorn HAT Mini (17x7) and
+Sense HAT v2 (8x8) through forge.neo.peripheral.MatrixDisplays.frameProperty().
+TableBinder refreshes all four players' authoritative life and commander-damage
+values. Turn changes do not reorder seats, and eliminated players keep their slots
+and final counters. Returning to a menu clears both displays; a new game clears
+old assignments. End-of-game state retains the final totals until menu return.
+
+The Unicorn contains four 4x7 life meters. Left to right: opponent 1, opponent 2,
+you, opponent 3. Opponent numbering follows table field order, not active turn.
+Each meter fills from bottom left across each row, moving upward. Each point adds
+one LED contribution; after 28 points the next layer replaces the first layer's
+colors. The eight layers are green, blue, gold, purple, cyan, orange, pink, white.
+At 40 life a meter has twelve blue and sixteen green LEDs. Zero/negative life is
+unlit. Above 224 life the meter saturates white and a white marker appears in the
+spare middle column (rows 0-3 identify meters left to right). Exact totals remain
+available in the frame and in the main UI, including values beyond visual capacity.
+
+The Sense uses three consecutive 21-LED tracks, read row by row from top left.
+Opponent 1 uses indices 0-20, opponent 2 uses 21-41, opponent 3 uses 42-62; LED 63
+is spare. Red marks commander damage dealt to you, blue marks damage dealt by your
+commander to that opponent, and purple marks overlapping points. Tracks cap at 21;
+exact values remain in metadata. Healing does not reset commander damage and
+noncombat damage does not add to it. If a player has multiple commanders, the track
+shows their highest individual commander's total, never a sum of different cards.
+This first layout targets a maximum of four players and can be changed independently
+of the game-state publisher.
+
+Use -Dneo.matrixPreview=true for the live desktop matrix preview. The packager adds
+Start Commander (Matrix preview).cmd with clamshell, LCD and matrix previews enabled.
+The latest local package is outputs/Commander-AI-Windows-Matrices under this chat
+folder. Its preview includes numeric totals and a color/seat legend for evaluation.
+
+MatrixDisplays.currentFrame() supplies the latest immutable snapshot for reconnect.
+Frame.json() supplies one versioned JSON object with seat IDs, names, raw totals,
+elimination flags, matrix dimensions and row-major RGB pixels as packed 0xRRGGBB
+integers. Read/subscribe on the JavaFX thread; any future transport should move I/O
+off that thread and resend the latest snapshot on reconnect. This change does not
+automatically write a JSON file, run a USB connection, or drive GPIO. The Pi Zero 2 W
+receiver, board pin-sharing/wiring checks, brightness/orientation calibration and
+physical validation remain pending. No joystick/button assignments changed.
+
+Maven package passed (upstream tests and Checkstyle skipped). An engine-backed
+fixture verified real post-prevention combat damage in both directions, ordinary
+damage, healing, all four life meters, color layers/capacity boundaries, six full
+commander tracks, immutable/deduplicated frames, JSON output, live preview, local
+and opponent elimination, menu reset and fresh-game initialization. Evidence,
+fixture sources and logs are in verification/artifacts/Matrices-2026-11-25.zip.
+Physical device references: https://www.raspberrypi.com/documentation/accessories/sense-hat.html
+and https://github.com/pimoroni/unicornhatmini-python .
+
+## LCD damage notifications (2026-11-23)
+
+Positive damage events to players and permanents now display Dmg: followed by the
+amount on row one and To: followed by the recipient on row two. Each hit displays
+for three seconds; a newer hit replaces it and restarts the timer. Normal updates
+continue underneath, so expiry restores the latest turn owner and phase. Menu and
+game-over transitions cancel the notification. Life loss without damage does not
+create a damage notification. Recipient names use the existing sixteen-column rules.
+
+The current Windows package is outputs/Commander-AI-Windows-LCD-Damage under this
+chat folder. Maven packaging passed with upstream tests and Checkstyle skipped.
+An engine-backed fixture injected player and card damage through NeoMatchUI's event
+handler and verified replacement, timing, current-phase restoration, zero-damage
+suppression and game-over cancellation. Evidence is in
+verification/artifacts/LCD-Damage-2026-11-23.zip. Physical Teensy output remains pending.
+
+## 1602A turn and phase display (2026-11-23)
+
+The application now publishes a live 16-by-2 character-display frame through
+forge.neo.peripheral.Lcd1602.frameProperty(). The first row shows Turn: You or
+Turn: followed by the active opponent's name. The second row shows the current phase
+or step. Main 1 and Main 2, attackers, blockers, first-strike damage and combat damage
+have distinct labels. The status follows the turn owner rather than priority.
+
+Frames contain exactly sixteen printable ASCII characters per row. Names are flattened
+to one line, accents are transliterated, unsupported characters become question marks,
+and long text is truncated. Each row is space-padded to clear leftover characters.
+Frame.text() returns two newline-terminated rows. A future output adapter should
+subscribe on the JavaFX thread and send the current frame immediately on reconnect.
+Unchanged rows do not generate redundant property notifications.
+
+The TableBinder publishes current status during normal game updates. End-of-game and
+menu transitions clear the old phase/player information. The optional -Dneo.lcdPreview=true
+flag opens a separate live desktop preview. The Windows packager includes
+Start Commander (LCD preview).cmd, enabling both clamshell layout and the preview.
+The current Windows package is outputs/Commander-AI-Windows-LCD under this chat folder.
+
+Maven packaging passed with upstream tests and Checkstyle skipped. An engine-backed
+fixture exercised all thirteen PhaseType values through TableBinder, active player
+changes, row widths, text sanitization, padding, duplicate suppression, terminal/menu
+states and the live preview. Evidence is saved in
+verification/artifacts/LCD-Status-2026-11-23.zip.
+
+Teensy 4.1 firmware, LCD wiring configuration and the physical Pi-to-Teensy transport
+are pending hardware details and device testing. The preview is a software representation
+of the character rows. LCD row labels currently use English ASCII text.
+
+## Rotary controller navigation (2026-11-23)
+
+The application side accepts seven logical ANO inputs through
+TableScreen.controllerInput(CardNavigation.Input) on the JavaFX thread. Inputs are
+ROTATE_LEFT, ROTATE_RIGHT, UP, DOWN, LEFT, RIGHT and SELECT. A Pi Zero input adapter
+can call this interface through a future transport receiver. Reserved keyboard events
+F13 through F19 provide an existing endpoint for a keyboard-emulating adapter, in that
+same order. USB transport and the Zero's ANO reader are still pending.
+
+Rotation follows the displayed hand from left to right, wrapping at the ends. Battlefield
+cards are traversed in display order, row by row. Directional presses move between the
+hand, local battlefield, opponent battlefields and commander area. In clamshell mode the
+spatial map follows the two-screen layout. A dashed gold area outline and a gold card
+border mark focus. Area focus remembers card identity across normal view updates, with
+a neighboring-card fallback when a card leaves. Large hands and battlefield rows scroll
+to keep the focused card visible.
+
+Center press uses the existing mouse-click dispatch path, including its game selection
+and legality handling. The first input establishes visible focus; an initial center press
+only establishes focus. Keyboard center auto-repeat is suppressed until release.
+Mouse presses suspend the controller marker. Board input is blocked during modal decisions
+and text entry, and a new game clears controller focus. Menu/dialog navigation and the
+physical input connection require further work.
+
+The Windows package is outputs/Commander-AI-Windows-Controller under this chat folder.
+The Maven package build passed with upstream tests and Checkstyle skipped. The engine-backed
+JavaFX fixture checked rotation, wrap, all four play areas, remembered focus, card removal,
+reordering, existing click callbacks, empty areas, center auto-repeat, modal blocking,
+a scrolling 40-card hand and game reset. A packaged four-player opening-hand smoke check also reached the human turn and returned to the menu. The preview uses fallback card art. Evidence is saved in verification/artifacts/Controller-Navigation-2026-11-23.zip.
+
+## Two-screen clamshell layout (2026-11-23)
+
+An opt-in clamshell mode targets two landscape 1024 by 600 screens stacked vertically.
+The upper display holds two opponents. The lower display holds the local player on the
+left and the third opponent on the right, with the local hand across the bottom and
+Stack/Log and action controls at the right. Turn/round and phase controls are on the
+lower display. Match dialogs and card enlargement overlays are placed on the lower display.
+
+Enable Two stacked screens in the Table settings, or launch with -Dneo.clamshell=true.
+The Windows packager creates Start Commander (Clamshell).cmd. With two equal-size display
+bounds aligned vertically and edge-to-edge in the OS desktop layout, startup uses a
+borderless window spanning both. Matching display scaling is required for that detection.
+On one monitor, the same layout runs inside the normal window. Whole-table pan/zoom stays
+at 1x in this mode so the display seam stays fixed; individual card enlargement is available.
+
+The latest Windows preview is outputs/Commander-AI-Windows-Clamshell under this chat folder.
+The Maven package build passed with upstream tests and Checkstyle skipped. An engine-backed
+layout check at 1024 by 1200 verified all four seats, populated battlefields, board bounds
+on each side of the hinge, and lower-screen dialogs. A packaged human-plus-three-AI smoke
+test kept an opening hand, reached the human turn and returned to the menu. Saved layout
+screenshots use card fallbacks in a disposable fixture profile. Physical monitor spanning,
+the Pi build, device performance, controller input and prolonged crowded-board play still
+need device validation. These changes are local pending the next GitHub upload.
+
 ## Commander UI improvements (2026-11-23 handoff)
 
 The Windows UI now has a persistent high-contrast turn-owner badge, stronger active-seat
