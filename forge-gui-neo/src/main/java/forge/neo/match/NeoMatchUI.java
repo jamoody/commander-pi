@@ -740,6 +740,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         respondLater(() -> getGameController().selectCard(card, null, null));
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
         
         if (dialog.option(1) != null) {
@@ -824,6 +825,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         respondLater(() -> getGameController().selectCard(card, null, null));
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
         
         if (dialog.option(1) != null) {
@@ -1516,6 +1518,15 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
         }
 
         tellTheSpy(event);
+        if (table != null && !finished.get()) {
+            if (event instanceof GameEventPlayerDamaged damage && damage.amount() > 0) {
+                final String target = isLocalPlayer(damage.target()) ? "You" : nameOf(damage.target());
+                runOnUi(() -> forge.neo.peripheral.Lcd1602.damage(damage.amount(), target));
+            } else if (event instanceof forge.game.event.GameEventCardDamaged damage && damage.amount() > 0) {
+                final String target = damage.card() == null ? "?" : damage.card().getCurrentState().getName();
+                runOnUi(() -> forge.neo.peripheral.Lcd1602.damage(damage.amount(), target));
+            }
+        }
         feedGuestLog(event);
         playGuestSound(event);
         rememberPlotted(event);
@@ -2774,6 +2785,10 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
     public void afterGameEnd() {
         super.afterGameEnd();
         finished.set(true);
+        if (table != null) {
+            runOnUi(forge.neo.peripheral.Lcd1602::gameOver);
+            runOnUi(forge.neo.peripheral.MatrixDisplays::gameOver);
+        }
 
         final boolean first = closeNotified.compareAndSet(false, true);
         if (Boolean.getBoolean("neo.trace.choices")) {
@@ -3397,6 +3412,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         go.run();
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
         
         if (dialog.option(1) != null) {
@@ -3459,6 +3475,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         respondLater(() -> getGameController().selectButtonOk());
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
 
         if (dialog.option(1) != null) {
@@ -3491,6 +3508,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         respondLater(() -> getGameController().selectButtonOk());
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
         if (dialog.option(1) != null) {
             dialog.option(1).getStyleClass().add("phase-ask-go");
@@ -4193,6 +4211,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                         respondLater(() -> getGameController().selectButtonOk());
                     }
                 });
+        dialog.controllerOptions(1, 0);
         dialog.getStyleClass().add("phase-ask");
         table.getOverlay().show(dialog);
         table.requestLayout();
@@ -4750,6 +4769,11 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
 
     private int askCard(final CardView card, final String title, final String question,
                         final List<String> options, final int defaultOption) {
+        return askCard(card, title, question, options, defaultOption, false);
+    }
+
+    private int askCard(final CardView card, final String title, final String question,
+                        final List<String> options, final int defaultOption, final boolean confirmation) {
         if (options == null || options.isEmpty()) {
             return defaultOption;
         }
@@ -4757,6 +4781,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
             final CardPromptDialog dialog = new CardPromptDialog(
                     card, title, question, options, defaultOption,
                     table.zoomCardWidth() * 0.62, reply::accept);
+            if (confirmation) { dialog.controllerOptions(0, 1); }
             table.getOverlay().show(dialog);
         }, null);
         askedDetail((card == null ? "" : "[" + DetailLog.card(card) + "] ") + question, options, index);
@@ -4805,7 +4830,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
             final List<String> opts = options == null || options.size() < 2
                     ? List.of("Si", "No") : options;
 
-            return askCard(c, null, question, opts, defaultYes ? 0 : 1) == 0;
+            return askCard(c, null, question, opts, defaultYes ? 0 : 1, true) == 0;
         }
         trace("confirm: %s -> %s", question, defaultYes);
         return defaultYes;
@@ -4825,7 +4850,7 @@ public class NeoMatchUI extends NetworkGuiGame implements OverlookedSink {
                     yes == null || yes.isBlank() ? "Si" : yes,
                     no == null || no.isBlank() ? "No" : no);
             
-            return askCard(null, title, message, opts, defaultYes ? 0 : 1) == 0;
+            return askCard(null, title, message, opts, defaultYes ? 0 : 1, true) == 0;
         }
         trace("confirmDialog: %s -> %s", message, defaultYes);
         return defaultYes;

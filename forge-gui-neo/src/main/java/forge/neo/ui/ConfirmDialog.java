@@ -76,6 +76,7 @@ public class ConfirmDialog extends VBox implements NumberedChoice {
             this.options.add(b);
         }
         getChildren().add(buttons);
+        if (options.size() == 1) { controllerOptions(0, -1); }
     }
 
     /** Los botones, en el orden en que se pidieron. */
@@ -91,6 +92,10 @@ public class ConfirmDialog extends VBox implements NumberedChoice {
      */
     public Button option(final int index) {
         return index >= 0 && index < options.size() ? options.get(index) : null;
+    }
+
+    public void controllerOptions(final int accept, final int decline) {
+        ControllerButtons.bind(option(accept), option(decline));
     }
 
     /**

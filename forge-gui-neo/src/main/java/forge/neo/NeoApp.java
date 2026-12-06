@@ -59,7 +59,23 @@ public class NeoApp extends Application implements SettingsPanel.Host {
         final String snapshotPath = optionOf(args, "--snapshot");
         final int waitSecs = Integer.parseInt(orDefault(optionOf(args, "--wait"), "8"));
 
-        final var bounds = Screen.getPrimary().getVisualBounds();
+        var bounds = Screen.getPrimary().getVisualBounds();
+        final List<Screen> displays = Screen.getScreens().stream()
+                .sorted(java.util.Comparator.comparingDouble(s -> s.getBounds().getMinY())).toList();
+        boolean spanDisplays = false;
+        if (NeoSettings.clamshell() && displays.size() == 2) {
+            final var upper = displays.get(0).getBounds();
+            final var lower = displays.get(1).getBounds();
+            spanDisplays = Math.abs(upper.getMinX() - lower.getMinX()) < 1
+                    && Math.abs(upper.getWidth() - lower.getWidth()) < 1
+                    && Math.abs(upper.getHeight() - lower.getHeight()) < 1
+                    && Math.abs(upper.getMaxY() - lower.getMinY()) < 1;
+            if (spanDisplays) {
+                bounds = new javafx.geometry.Rectangle2D(upper.getMinX(), upper.getMinY(),
+                        upper.getWidth(), upper.getHeight() + lower.getHeight());
+                stage.initStyle(javafx.stage.StageStyle.UNDECORATED);
+            }
+        }
         double winW = bounds.getWidth();
         double winH = bounds.getHeight();
 
@@ -75,9 +91,10 @@ public class NeoApp extends Application implements SettingsPanel.Host {
             }
         }
 
-        UiScale.setScreenSize(winW, winH);
+        final double displayHeight = NeoSettings.clamshell() ? winH / 2 : winH;
+        UiScale.setScreenSize(winW, displayHeight);
         sideWidth = UiScale.sideWidth(winW);
-        cardWidth = UiScale.cardWidth(winW, winH);
+        cardWidth = UiScale.cardWidth(winW, displayHeight);
         measuredW = winW;
         measuredH = winH;
 
@@ -211,16 +228,22 @@ public class NeoApp extends Application implements SettingsPanel.Host {
         stage.setFullScreenExitHint("");
         stage.setX(bounds.getMinX());
         stage.setY(bounds.getMinY());
-        stage.setMaximized(true);
+        stage.setMaximized(forced == null && !spanDisplays);
 
         final forge.neo.ui.LoadingScreen loading = new forge.neo.ui.LoadingScreen();
         scene.setRoot(loading);
         applyScale();
         stage.show();
+        if (Boolean.getBoolean("neo.lcdPreview")) {
+            forge.neo.peripheral.Lcd1602Preview.show(stage);
+        }
+        if (Boolean.getBoolean("neo.matrixPreview")) {
+            forge.neo.peripheral.MatrixPreview.show(stage);
+        }
         watchScreen(stage);
 
-        if (NeoSettings.getBool(NeoSettings.FULLSCREEN, false)
-                || Boolean.getBoolean("neo.fullscreen")) {
+        if (!spanDisplays && (NeoSettings.getBool(NeoSettings.FULLSCREEN, false)
+                || Boolean.getBoolean("neo.fullscreen"))) {
             stage.setFullScreen(true);
         }
 
@@ -733,7 +756,9 @@ public class NeoApp extends Application implements SettingsPanel.Host {
     @Override
     public void applyScale() {
         if (scene != null && scene.getRoot() != null) {
-            final String style = UiScale.rootStyle(scene.getHeight());
+            final double displayHeight = NeoSettings.clamshell()
+                    ? scene.getHeight() / 2 : scene.getHeight();
+            final String style = UiScale.rootStyle(displayHeight);
 
             if (!style.equals(lastScaleStyle)) {
                 System.out.printf(java.util.Locale.ROOT, "[escala] %s alto de la ventana %.0f%n",
@@ -747,6 +772,8 @@ public class NeoApp extends Application implements SettingsPanel.Host {
     private String lastScaleStyle;
 
     void showMainMenu() {
+        forge.neo.peripheral.Lcd1602.ready();
+        forge.neo.peripheral.MatrixDisplays.ready();
         home = null;
         scene.setRoot(new MainMenu(new MainMenu.Actions() {
             public void play(final NeoFormat format) { showHome(NeoFormat.COMMANDER); }
@@ -893,6 +920,8 @@ public class NeoApp extends Application implements SettingsPanel.Host {
     }
 
     private void showHome(final NeoFormat format) {
+        forge.neo.peripheral.Lcd1602.ready();
+        forge.neo.peripheral.MatrixDisplays.ready();
 
         lastFormat = format;
 

@@ -528,6 +528,11 @@ public final class NeoSettings {
      * <p>A dos jugadores no cambia nada: un rival es un asiento.
      */
     public static final String ALL_BOARDS = "allBoards";
+    public static final String CLAMSHELL = "clamshell";
+
+    public static boolean clamshell() {
+        return Boolean.getBoolean("neo.clamshell") || getBool(CLAMSHELL, false);
+    }
 
     /**
      * Ver todas las mesas a la vez. Apagado de fabrica.

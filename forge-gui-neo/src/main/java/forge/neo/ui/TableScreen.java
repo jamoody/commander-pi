@@ -63,6 +63,9 @@ public class TableScreen extends Pane {
     private final CardNode handPeek;
     private final CommandZone commandZone;
     private final PhaseRail phaseRail = new PhaseRail();
+    private final CardNavigation controllerNavigation = new CardNavigation(
+            this::controllerAreas, this::isViewBlocked, this::inspectControllerCard, this::activateControllerCard);
+    private boolean controllerSelectHeld;
     private final CardDetailPanel detail;
     
     private final Region sideSpace = new Region();
@@ -438,6 +441,194 @@ public class TableScreen extends Pane {
 
         installBoardZoom();
         installDragGestures();
+        addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            final ControllerButton button = controllerButtonKey(event.getCode());
+            if (button == null) { return; }
+            if (controllerButtonsHeld.add(button)) { controllerButton(button); }
+            event.consume();
+        });
+        addEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, event -> {
+            final ControllerButton button = controllerButtonKey(event.getCode());
+            if (button != null) {
+                controllerButtonsHeld.remove(button);
+                event.consume();
+            }
+        });
+        addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            final CardNavigation.Input input = controllerKey(event.getCode());
+            if (input == null) {
+                return;
+            }
+            if (input == CardNavigation.Input.SELECT && controllerSelectHeld) {
+                event.consume();
+                return;
+            }
+            if (controllerInput(input)) {
+                if (input == CardNavigation.Input.SELECT) {
+                    controllerSelectHeld = true;
+                }
+                event.consume();
+            }
+        });
+        addEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.F19) {
+                controllerSelectHeld = false;
+            }
+        });
+        addEventFilter(MouseEvent.MOUSE_PRESSED, event -> controllerNavigation.suspend());
+        sceneProperty().addListener((observable, before, after) -> {
+            controllerSelectHeld = false;
+            controllerButtonsHeld.clear();
+            controllerNavigation.suspend();
+        });
+    }
+
+    private static CardNavigation.Input controllerKey(final javafx.scene.input.KeyCode key) {
+        return switch (key) {
+            case F13 -> CardNavigation.Input.ROTATE_LEFT;
+            case F14 -> CardNavigation.Input.ROTATE_RIGHT;
+            case F15 -> CardNavigation.Input.UP;
+            case F16 -> CardNavigation.Input.DOWN;
+            case F17 -> CardNavigation.Input.LEFT;
+            case F18 -> CardNavigation.Input.RIGHT;
+            case F19 -> CardNavigation.Input.SELECT;
+            default -> null;
+        };
+    }
+
+    public enum ControllerButton { A, B, X, Y }
+    private final java.util.Set<ControllerButton> controllerButtonsHeld =
+            java.util.EnumSet.noneOf(ControllerButton.class);
+
+    private static ControllerButton controllerButtonKey(final javafx.scene.input.KeyCode key) {
+        return switch (key) {
+            case F20 -> ControllerButton.A;
+            case F21 -> ControllerButton.B;
+            case F22 -> ControllerButton.X;
+            case F23 -> ControllerButton.Y;
+            default -> null;
+        };
+    }
+
+    /** One logical press from the Pi adapter; call on the JavaFX thread. */
+    public boolean controllerButton(final ControllerButton button) {
+        if (!javafx.application.Platform.isFxApplicationThread()) {
+            throw new IllegalStateException("Controller input must run on the JavaFX thread");
+        }
+        if (curtain.isVisible() || (getScene() != null
+                && getScene().getFocusOwner() instanceof javafx.scene.control.TextInputControl)) {
+            return false;
+        }
+        if (zoomOverlay.isShowing()) {
+            if (button == ControllerButton.B || button == ControllerButton.X) {
+                hideZoom();
+                return true;
+            }
+            return false;
+        }
+        final Overlay top = menuOverlay.isShowing() ? menuOverlay : overlay.isShowing() ? overlay : null;
+        if (top != null) {
+            if (top.isPeeking()) { top.setPeeking(false); return true; }
+            if (button == ControllerButton.A || button == ControllerButton.B) {
+                final boolean accepted = ControllerButtons.fire(top.getContent(), button == ControllerButton.A);
+                return accepted || (button == ControllerButton.B && top.dismiss());
+            }
+            return false;
+        }
+        return switch (button) {
+            case A -> actionBar.isVisible() && actionBar.pressPrimary();
+            case B -> actionBar.isVisible() && actionBar.pressSecondary();
+            case X -> {
+                final CardNode focused = controllerNavigation.focusedCard();
+                if (focused == null || focused.getCard() == null || focused.getScene() == null) { yield false; }
+                showZoom(focused.getCard());
+                yield true;
+            }
+            case Y -> {
+                final boolean showLog = !logTab.isSelected();
+                logTab.setSelected(showLog);
+                stackTab.setSelected(!showLog);
+                selectStackTab(showLog);
+                if (folded) { stackPeek = showLog; }
+                requestLayout();
+                yield true;
+            }
+        };
+    }
+
+    /** Logical input endpoint for a controller adapter, called on the JavaFX thread. */
+    public boolean controllerInput(final CardNavigation.Input input) {
+        if (!javafx.application.Platform.isFxApplicationThread()) {
+            throw new IllegalStateException("Controller input must run on the JavaFX thread");
+        }
+        if (curtain.isVisible() || (getScene() != null
+                && getScene().getFocusOwner() instanceof javafx.scene.control.TextInputControl)) {
+            return false;
+        }
+        return controllerNavigation.handle(input);
+    }
+
+    private List<CardNavigation.Area> controllerAreas() {
+        final List<CardNavigation.Area> areas = new ArrayList<>();
+        areas.add(controllerArea("hand", hand, 0, 2, hand.getCards()));
+        areas.add(controllerArea("self", selfField, 0, 1, fieldNavigationCards(selfField)));
+        final boolean clamshell = forge.neo.NeoSettings.clamshell();
+        for (int i = 0; i < oppFields.size(); i++) {
+            final PlayerView player = oppBars.get(i).getPlayer();
+            final String id = "opponent-" + (player == null ? i : player.getId());
+            final int column = clamshell ? (i == 0 ? 0 : 1) : i - (oppFields.size() / 2);
+            final int row = clamshell && i == 2 ? 1 : 0;
+            areas.add(controllerArea(id, oppFields.get(i), column, row, fieldNavigationCards(oppFields.get(i))));
+        }
+        areas.add(controllerArea("command", commandZone, 1, 2, commandZone.nodes()));
+        return areas;
+    }
+
+    private static CardNavigation.Area controllerArea(final String id, final Region node,
+                                                      final int column, final int row,
+                                                      final List<CardNode> cards) {
+        if (!node.getStyleClass().contains("controller-navigation-area")) {
+            node.getStyleClass().add("controller-navigation-area");
+        }
+        return new CardNavigation.Area(id, node, column, row, cards.stream()
+                .filter(card -> card.isVisible() && card.getCard() != null).toList());
+    }
+
+    private static List<CardNode> fieldNavigationCards(final PlayerField field) {
+        return field.nodes().stream().sorted(java.util.Comparator
+                .comparingDouble((CardNode card) -> card.localToScene(card.getBoundsInLocal()).getMinY())
+                .thenComparingDouble(card -> card.localToScene(card.getBoundsInLocal()).getMinX())).toList();
+    }
+
+    private void inspectControllerCard(final CardNode card) {
+        revealControllerCard(card);
+        detail.show(card.getCard());
+        if (onCardHover != null) {
+            onCardHover.accept(card);
+        }
+    }
+
+    private void revealControllerCard(final CardNode card) {
+        hand.reveal(card);
+        for (final PlayerField field : oppFields) {
+            field.reveal(card);
+        }
+        selfField.reveal(card);
+    }
+
+    private void refreshControllerNavigation() {
+        controllerNavigation.refresh();
+        final CardNode focused = controllerNavigation.focusedCard();
+        if (focused != null) {
+            revealControllerCard(focused);
+        }
+    }
+
+    private void activateControllerCard(final CardNode card) {
+        card.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED,
+                card.getWidth() / 2, card.getHeight() / 2, 0, 0,
+                javafx.scene.input.MouseButton.PRIMARY, 1,
+                false, false, false, false, false, false, false, true, false, true, null));
     }
 
     private void setFolded(final boolean on) {
@@ -478,15 +669,17 @@ public class TableScreen extends Pane {
             javafx.css.PseudoClass.getPseudoClass("active");
 
     private void syncSpaceSettings() {
-        final boolean wantFold = forge.neo.NeoSettings.getBool(forge.neo.NeoSettings.SIDE_FOLDED, false);
+        final boolean wantFold = !forge.neo.NeoSettings.clamshell()
+                && forge.neo.NeoSettings.getBool(forge.neo.NeoSettings.SIDE_FOLDED, false);
         if (wantFold != folded) {
             setFolded(wantFold);
         }
         slimBars = forge.neo.NeoSettings.getBool(forge.neo.NeoSettings.SLIM_BARS, false);
-        barBesideHand = !folded && (Boolean.getBoolean("neo.table.barBesideHand")
+        barBesideHand = !forge.neo.NeoSettings.clamshell() && !folded && (Boolean.getBoolean("neo.table.barBesideHand")
                 || forge.neo.NeoSettings.getBool(forge.neo.NeoSettings.SELF_BAR_BESIDE_HAND, false));
 
-        selfBar.setCompact(barBesideHand);
+        selfBar.setCompact(barBesideHand || forge.neo.NeoSettings.clamshell());
+        selfField.setPilesOnBoard(!forge.neo.NeoSettings.clamshell());
         selfBar.setSlim(slimBars);
         opponentBar.setSlim(slimBars);
         for (final PlayerBar b : oppBars) {
@@ -593,6 +786,11 @@ public class TableScreen extends Pane {
         if (coach != null && coach.isVisible()) {
             coachH = coach.prefHeight(contentW);
             coach.resizeRelocate(0, 0, contentW, coachH);
+        }
+
+        if (forge.neo.NeoSettings.clamshell()) {
+            layoutClamshell(w, h, railW, cornerTop);
+            return;
         }
 
         final boolean multi = isMultiBoard();
@@ -724,6 +922,101 @@ public class TableScreen extends Pane {
         commandZone.resizeRelocate(contentW - cmdW, y, cmdW, handArea);
 
         layoutSpotlight();
+        refreshControllerNavigation();
+    }
+
+    /** Two landscape display areas, with a fixed seam halfway down the canvas. */
+    private void layoutClamshell(final double w, final double h, final double railW,
+                                 final double cornerTop) {
+        final double seam = h / 2;
+        final double gap = SEAT_GAP;
+        final double lowerW = Math.max(200, w - railW);
+        final double upperSeatW = Math.max(100, (w - gap) / 2);
+        final boolean lowerOpponent = oppFields.size() >= 3;
+        final double lowerSeatW = lowerOpponent ? Math.max(100, (lowerW - gap) / 2) : lowerW;
+        final double phaseH = phaseRail.arenaHeight(lowerW);
+        final double lowerTop = seam + phaseH;
+        final double handH = Math.min(hand.prefHeight(lowerW), seam * 0.28);
+        final double selfBarH = selfBar.prefHeight(lowerSeatW);
+        final double selfTop = lowerTop + selfBarH;
+        final double handTop = Math.max(selfTop, h - handH);
+
+        side.resizeRelocate(lowerW, seam, railW, seam);
+        phaseRail.resizeRelocate(0, seam, lowerW, phaseH);
+        opponentTabs.setVisible(false);
+        opponentTabs.setManaged(false);
+        arenaBackdrop.resizeRelocate(0, 0, w, h);
+        viewport.resizeRelocate(0, 0, w, h);
+        viewportClip.setWidth(w);
+        viewportClip.setHeight(h);
+        board.resizeRelocate(0, 0, w, h);
+        applyBoardTransform();
+
+        for (int i = 0; i < oppFields.size(); i++) {
+            final boolean upper = i < 2;
+            final double seatW = upper ? upperSeatW : lowerSeatW;
+            final double x = upper ? i * (upperSeatW + gap) : lowerSeatW + gap;
+            final double top = upper ? 0 : lowerTop;
+            final PlayerBar bar = oppBars.get(i);
+            final double barH = bar.prefHeight(seatW);
+            bar.resizeRelocate(x, top, seatW, barH);
+            oppFields.get(i).resizeRelocate(x, top + barH, seatW,
+                    Math.max(0, (upper ? seam - gap / 2 : handTop) - top - barH));
+        }
+        selfBar.resizeRelocate(0, lowerTop, lowerSeatW, selfBarH);
+        selfField.resizeRelocate(0, selfTop, lowerSeatW, Math.max(0, handTop - selfTop));
+        final double cmdW = Math.min(lowerW * 0.20, commandZone.preferredWidth() + 16);
+        hand.resizeRelocate(0, handTop, Math.max(100, lowerW - cmdW), h - handTop);
+        commandZone.resizeRelocate(lowerW - cmdW, handTop, cmdW, h - handTop);
+
+        combatLine.setStartX(0);
+        combatLine.setEndX(w);
+        combatLine.setStartY(seam - gap / 2);
+        combatLine.setEndY(seam - gap / 2);
+        for (int i = 0; i < seatDividers.size(); i++) {
+            final Line line = seatDividers.get(i);
+            final boolean upper = i == 0;
+            final double x = upper ? upperSeatW + gap / 2 : lowerSeatW + gap / 2;
+            line.setStartX(x);
+            line.setEndX(x);
+            line.setStartY(upper ? 0 : lowerTop);
+            line.setEndY(upper ? seam - gap / 2 : handTop);
+        }
+
+        // Dialogs and transient prompts stay entirely on the lower display.
+        overlay.resizeRelocate(0, seam, w, seam);
+        menuOverlay.resizeRelocate(0, seam, w, seam);
+        zoomOverlay.resizeRelocate(0, seam, w, seam);
+        curtain.resizeRelocate(0, seam, w, seam);
+        if (turnBanner.isVisible()) {
+            final double bw = Math.min(lowerW - PAD * 2, UiScale.px(TurnBanner.MAX_WIDTH));
+            turnBanner.resizeRelocate((lowerW - bw) / 2, lowerTop + selfBarH + PAD,
+                    bw, turnBanner.bannerHeight(bw));
+        }
+        if (promptBanner.isVisible()) {
+            final double bw = Math.min(lowerW - PAD * 4, promptBanner.prefWidth(-1));
+            promptBanner.resizeRelocate((lowerW - bw) / 2, lowerTop + selfBarH + PAD,
+                    bw, promptBanner.prefHeight(bw));
+            promptBanner.fitInto(lowerW, seam);
+        }
+        if (coinFlip.isVisible()) {
+            final double cw = coinFlip.prefWidth(-1);
+            final double ch = coinFlip.prefHeight(cw);
+            coinFlip.resizeRelocate((lowerW - cw) / 2, seam + (seam - ch) / 2, cw, ch);
+        }
+        if (diceRoll.isVisible()) {
+            final double dw = diceRoll.prefWidth(-1);
+            final double dh = diceRoll.prefHeight(dw);
+            diceRoll.resizeRelocate((lowerW - dw) / 2, seam + (seam - dh) / 2, dw, dh);
+        }
+        if (zoomBadge.isVisible()) {
+            zoomBadge.resizeRelocate(PAD, lowerTop + PAD, zoomBadge.prefWidth(-1), zoomBadge.prefHeight(-1));
+        }
+        if (cooldownBadge.isVisible()) {
+            cooldownBadge.setLayoutY(Math.max(seam, cornerTop - cooldownBadge.getHeight() - 6));
+        }
+        layoutSpotlight();
+        refreshControllerNavigation();
     }
 
     public void setCoach(final CoachPanel panel) {
@@ -959,6 +1252,11 @@ public class TableScreen extends Pane {
     }
 
     private void applyBoardTransform() {
+        if (forge.neo.NeoSettings.clamshell()) {
+            zoom = 1;
+            panX = 0;
+            panY = 0;
+        }
 
         final double maxX = Math.max(0, (zoom - 1) * board.getWidth() / 2);
         final double maxY = Math.max(0, (zoom - 1) * board.getHeight() / 2);
@@ -1240,6 +1538,9 @@ public class TableScreen extends Pane {
     private double compactBarWidth;
 
     public int maxOpponentSeats() {
+        if (forge.neo.NeoSettings.clamshell()) {
+            return 3;
+        }
         final double w = getWidth();
         if (w <= 0) {
             return 1;
@@ -1575,6 +1876,10 @@ public class TableScreen extends Pane {
     private forge.game.Game stackGame;
 
     public void setStackGame(final forge.game.Game game) {
+        if (stackGame != game) {
+            controllerNavigation.reset();
+            controllerSelectHeld = false;
+        }
         stackGame = game;
     }
 
@@ -2625,7 +2930,8 @@ public class TableScreen extends Pane {
     }
 
     public double zoomCardWidth() {
-        return Math.max(320, getHeight() * 0.86) / CardNode.ASPECT;
+        final double displayHeight = forge.neo.NeoSettings.clamshell() ? getHeight() / 2 : getHeight();
+        return Math.max(320, displayHeight * 0.86) / CardNode.ASPECT;
     }
 
     public void showZoom(final CardView card) {

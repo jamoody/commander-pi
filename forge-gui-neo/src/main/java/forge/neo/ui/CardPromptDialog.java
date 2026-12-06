@@ -32,6 +32,12 @@ import javafx.scene.layout.VBox;
  * Antes se tiraba.
  */
 public class CardPromptDialog extends VBox {
+    private final List<Button> optionButtons = new java.util.ArrayList<>();
+
+    public void controllerOptions(final int accept, final int decline) {
+        ControllerButtons.bind(accept >= 0 && accept < optionButtons.size() ? optionButtons.get(accept) : null,
+                decline >= 0 && decline < optionButtons.size() ? optionButtons.get(decline) : null);
+    }
 
     /**
      * @param card     la carta de la que viene la pregunta; puede ser null
@@ -80,8 +86,10 @@ public class CardPromptDialog extends VBox {
             b.setMinHeight(Region.USE_PREF_SIZE);
             b.setOnAction(e -> onPick.accept(index));
             buttons.getChildren().add(b);
+            optionButtons.add(b);
         }
         buttons.setPrefWidth(UiScale.px(300));
+        if (options.size() == 1) { controllerOptions(0, -1); }
         right.getChildren().add(buttons);
 
         if (card != null) {

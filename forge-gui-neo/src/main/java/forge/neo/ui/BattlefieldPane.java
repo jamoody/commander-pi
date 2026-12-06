@@ -892,6 +892,24 @@ public class BattlefieldPane extends Pane {
         return out;
     }
 
+    public void reveal(final CardNode card) {
+        javafx.scene.Node node = card;
+        while (node != null && node.getParent() != this) {
+            node = node.getParent();
+        }
+        if (node == null || scrollMax <= 0) {
+            return;
+        }
+        final double left = node.getLayoutX();
+        final double right = left + node.getBoundsInLocal().getWidth();
+        final double delta = left < 0 ? left : Math.max(0, right - getWidth());
+        final double nextScroll = Math.max(0, Math.min(scrollMax, scrollX + delta));
+        if (Math.abs(nextScroll - scrollX) > 0.5) {
+            scrollX = nextScroll;
+            requestLayout();
+        }
+    }
+
     // ---------------------------------------------------------------
     // Layout responsivo
     // ---------------------------------------------------------------
